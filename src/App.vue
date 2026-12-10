@@ -8,12 +8,31 @@
       <span></span>
     </div>
     <h1>Vui lòng xoay ngang điện thoại</h1>
-    <p>Trang thiệp cưới chỉ hiển thị khi điện thoại ở chế độ ngang.</p>
+    <p>Trang thiệp cưới chỉ hiển thị khi điện thoại ở chế độ ngang. Sau khi xoay ngang ấn nút bên dưới</p>
+    <button type="button" class="open-default-browser" @click="openInDefaultBrowser">
+      Mở bằng trình duyệt
+    </button>
   </div>
 </template>
 
 <script setup lang="ts">
 import { RouterView } from 'vue-router'
+
+function openInDefaultBrowser() {
+  const currentUrl = new URL(window.location.href)
+
+  if (/Android/i.test(navigator.userAgent) && (currentUrl.protocol === 'http:' || currentUrl.protocol === 'https:')) {
+    const scheme = currentUrl.protocol.slice(0, -1)
+    const intentUrl =
+      `intent://${currentUrl.host}${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}` +
+      `#Intent;scheme=${scheme};action=android.intent.action.VIEW;end`
+
+    window.location.href = intentUrl
+    return
+  }
+
+  window.open(currentUrl.href, '_blank', 'noopener,noreferrer')
+}
 </script>
 
 <style scoped>
@@ -56,6 +75,19 @@ import { RouterView } from 'vue-router'
     margin: 0;
     font-size: clamp(0.95rem, 4vw, 1.1rem);
     line-height: 1.6;
+  }
+
+  .open-default-browser {
+    min-height: 2.75rem;
+    margin-top: 0.25rem;
+    padding: 0.7rem 1.25rem;
+    border: 1px solid rgb(255 250 244 / 75%);
+    border-radius: 999px;
+    color: #312a29;
+    background: #fffaf4;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
   }
 
   .rotate-device-overlay__phone {
