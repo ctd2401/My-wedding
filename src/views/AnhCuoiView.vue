@@ -500,7 +500,7 @@ onUnmounted(() => {
             </svg>
           </span>
           <div>
-            <h3>Chú rể gặp cô dâu thế nào</h3>
+            <h3>Nhân duyên sắp đặt</h3>
             <p>
               Em họ chú rể là đồng nghiệp cùng khoa với cô dâu. Cô đã giới thiệu cô dâu
               cho chú rể. Sau một khoảng thời gian nhắn tin, họ quyết định gặp nhau vào
@@ -728,7 +728,7 @@ onUnmounted(() => {
 
 .slideshow__heading h1,
 .slideshow__empty h1 {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: "Segoe UI", "Noto Sans", Arial, sans-serif;
   font-size: clamp(2rem, 5vw, 4rem);
   font-weight: 400;
 }
@@ -904,7 +904,7 @@ onUnmounted(() => {
 
 .wish-form h2 {
   margin-bottom: 0.8rem;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: "Segoe UI", "Noto Sans", Arial, sans-serif;
   font-size: clamp(1.5rem, 5vw, 2rem);
   font-weight: 400;
   text-align: center;
@@ -1021,7 +1021,7 @@ onUnmounted(() => {
 
 .story-section__intro h2 {
   color: #8c3717;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: "Segoe UI", "Noto Sans", Arial, sans-serif;
   font-size: clamp(2.5rem, 7vw, 4.5rem);
   font-weight: 400;
 }
@@ -1084,7 +1084,7 @@ onUnmounted(() => {
 .story-card h3 {
   margin: 0.25rem 0 0.5rem;
   color: #8c3717;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: "Segoe UI", "Noto Sans", Arial, sans-serif;
   font-size: clamp(1.25rem, 3vw, 1.65rem);
   font-weight: 400;
 }
@@ -1147,7 +1147,7 @@ onUnmounted(() => {
 }
 
 .invitation-section__intro h2 {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: "Segoe UI", "Noto Sans", Arial, sans-serif;
   font-size: clamp(2rem, 5vw, 3rem);
   font-weight: 400;
 }
@@ -1190,7 +1190,7 @@ onUnmounted(() => {
 }
 
 .wedding-countdown__label {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: "Segoe UI", "Noto Sans", Arial, sans-serif;
   font-size: clamp(0.95rem, 1.2vw, 1.12rem);
   font-weight: 700;
 }
@@ -1290,7 +1290,7 @@ onUnmounted(() => {
 
 .wedding-qr-section__intro h2 {
   margin: 0;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: "Segoe UI", "Noto Sans", Arial, sans-serif;
   font-size: clamp(2.2rem, 6vw, 4rem);
   font-weight: 400;
 }
@@ -1307,7 +1307,7 @@ onUnmounted(() => {
   display: grid;
   justify-items: center;
   gap: clamp(0.8rem, 2vh, 1.25rem);
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: "Segoe UI", "Noto Sans", Arial, sans-serif;
   font-size: clamp(1.25rem, 3vw, 1.8rem);
   font-weight: 700;
 }
