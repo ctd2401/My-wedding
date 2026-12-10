@@ -1,0 +1,78 @@
+diff --git a/node_modules/flipbook-vue/dist/flipbook.mjs b/node_modules/flipbook-vue/dist/flipbook.mjs
+index 7d9674c..5f758fd 100644
+--- a/node_modules/flipbook-vue/dist/flipbook.mjs
++++ b/node_modules/flipbook-vue/dist/flipbook.mjs
+@@ -6,7 +6,7 @@
+  */
+ 
+ import { multiply, perspective, translate, translate3d, rotateY, toString, identity } from 'rematrix';
+-import { openBlock, createElementBlock, renderSlot, normalizeProps, guardReactiveProps, createElementVNode, normalizeClass, normalizeStyle, createCommentVNode, Fragment, renderList, withDirectives, vShow } from 'vue';
++import { openBlock, createElementBlock, renderSlot, normalizeProps, guardReactiveProps, createElementVNode, normalizeClass, normalizeStyle, createCommentVNode, Fragment, renderList, withDirectives, vShow, toRaw } from 'vue';
+ 
+ var Matrix = /*@__PURE__*/(function () {
+   function Matrix(arg) {
+@@ -318,6 +318,9 @@ var script = {
+       return ((this.pageWidth) + "px " + (this.pageHeight) + "px");
+     },
+     polygonArray: function() {
++      var data = toRaw(this.$data);
++      data.minX = 2e308;
++      data.maxX = -2e308;
+       return this.makePolygonArray('front').concat(this.makePolygonArray('back'));
+     },
+     boundingLeft: function() {
+@@ -326,6 +329,7 @@ var script = {
+         return this.xMargin;
+       } else {
+         x = this.pageUrl(this.leftPage) ? this.xMargin : this.viewWidth / 2;
++        void this.flip.progress;
+         if (x < this.minX) {
+           return x;
+         } else {
+@@ -339,6 +343,7 @@ var script = {
+         return this.viewWidth - this.xMargin;
+       } else {
+         x = this.pageUrl(this.rightPage) ? this.viewWidth - this.xMargin : this.viewWidth / 2;
++        void this.flip.progress;
+         if (x > this.maxX) {
+           return x;
+         } else {
+@@ -411,7 +416,7 @@ var script = {
+     this.zoom = this.zooms_[0];
+     return this.goToPage(this.startPage);
+   },
+-  beforeDestroy: function() {
++  beforeUnmount: function() {
+     return window.removeEventListener('resize', this.onResize, {
+       passive: true
+     });
+@@ -484,7 +489,8 @@ var script = {
+         progress = 1 - progress;
+         direction = this.forwardDirection;
+       }
+-      this.flip.opacity = this.displayedPages === 1 && progress > .7 ? 1 - (progress - .7) / .3 : 1;
++      var data = toRaw(this.$data);
++      data.flip.opacity = this.displayedPages === 1 && progress > .7 ? 1 - (progress - .7) / .3 : 1;
+       image = face === 'front' ? this.flip.frontImage : this.flip.backImage;
+       polygonWidth = this.pageWidth / this.nPolygons;
+       pageX = this.xMargin;
+@@ -569,8 +575,6 @@ var script = {
+         rotate = -rotate;
+         dRotate = -dRotate;
+       }
+-      this.minX = 2e308;
+-      this.maxX = -2e308;
+       results = [];
+       for (i = j = 0, ref = this.nPolygons; (0 <= ref ? j < ref : j > ref); i = 0 <= ref ? ++j : --j) {
+         bgPos = (i / (this.nPolygons - 1) * 100) + "% 0px";
+@@ -588,8 +592,8 @@ var script = {
+         m.rotateY(-rotate);
+         x0 = m.transformX(0);
+         x1 = m.transformX(polygonWidth);
+-        this.maxX = Math.max(Math.max(x0, x1), this.maxX);
+-        this.minX = Math.min(Math.min(x0, x1), this.minX);
++        data.maxX = Math.max(Math.max(x0, x1), data.maxX);
++        data.minX = Math.min(Math.min(x0, x1), data.minX);
+         lighting = this.computeLighting(pageRotation - rotate, dRotate);
+         radian += dRadian;
+         rotate += dRotate;
