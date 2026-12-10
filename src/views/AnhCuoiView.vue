@@ -1442,13 +1442,13 @@ onUnmounted(() => {
 
   .invitation-book-layout {
     width: 92vw;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.8rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
   }
 
   .invitation-book-frame {
-    width: min(92vw, 620px);
-    aspect-ratio: 0.71;
+    width: min(92vw, 420px);
+    aspect-ratio: 0.72;
   }
 
   .invitation-book-layout .invitation-book-frame {
@@ -1456,20 +1456,34 @@ onUnmounted(() => {
     grid-row: 1;
   }
 
-  .wedding-countdown {
+  .wedding-countdown--groom {
+    grid-column: 1;
     grid-row: 2;
+  }
+
+  .wedding-countdown--bride {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .wedding-countdown {
+    width: min(100%, 28rem);
+    justify-self: center;
+    gap: 0.55rem;
   }
 
   .wedding-countdown__units {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.45rem;
   }
 
   .wedding-countdown__units span {
     min-height: 46px;
+    font-size: 0.75rem;
   }
 
   .wedding-countdown__map {
-    height: clamp(110px, 26vw, 140px);
+    height: clamp(140px, 42vw, 190px);
   }
 
   .wedding-qr-section {
@@ -1477,11 +1491,12 @@ onUnmounted(() => {
   }
 
   .wedding-qr-list {
-    gap: clamp(2.5rem, 12vw, 3.5rem);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
   }
 
   .wedding-qr-item img {
-    width: min(41vw, 220px);
+    width: min(70vw, 260px);
     border-width: 6px;
     border-radius: 12px;
   }
