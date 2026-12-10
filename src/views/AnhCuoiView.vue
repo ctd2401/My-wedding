@@ -59,6 +59,7 @@ const wishName = ref("");
 const wishMessage = ref("");
 const wishError = ref("");
 const isSubmittingWish = ref(false);
+const showWishButton = ref(false);
 const wishes = ref<WeddingWish[]>([]);
 const currentWishIndex = ref(0);
 const currentWish = computed(() => wishes.value[currentWishIndex.value]);
@@ -149,6 +150,13 @@ function markWishPromptDone() {
 
 function skipWish() {
   markWishPromptDone();
+  showWishButton.value = true;
+  wishDialog.value?.close();
+}
+
+function openWishDialog() {
+  wishError.value = "";
+  wishDialog.value?.showModal();
 }
 
 function resizeWishMessage(event: Event) {
@@ -185,6 +193,12 @@ async function submitWish() {
     wishes.value = [...wishes.value, savedWish];
     currentWishIndex.value = wishes.value.length - 1;
     markWishPromptDone();
+    try {
+      window.localStorage.setItem("wedding-wish-submitted", "true");
+    } catch (error) {
+      console.error("Không thể lưu trạng thái đã gửi lời chúc:", error);
+    }
+    showWishButton.value = false;
     wishName.value = "";
     wishMessage.value = "";
     await nextTick();
@@ -329,7 +343,13 @@ onMounted(() => {
     countdownNow.value = Date.now();
   }, 1000);
   try {
-    if (window.localStorage.getItem("wedding-wish-prompt-done") !== "true") {
+    const hasSubmittedWish =
+      window.localStorage.getItem("wedding-wish-submitted") === "true";
+    const hasSkippedPrompt =
+      window.localStorage.getItem("wedding-wish-prompt-done") === "true";
+    showWishButton.value = hasSkippedPrompt && !hasSubmittedWish;
+
+    if (!hasSubmittedWish && !hasSkippedPrompt) {
       wishDialog.value?.showModal();
     }
   } catch (error) {
@@ -399,43 +419,54 @@ onUnmounted(() => {
       <h2 class="slideshow__eyebrow">Our wedding</h2>
     </header>
 
-    <div v-if="musicTracks.length" class="music-controls">
+    <div class="floating-controls">
       <button
-        v-if="isMusicPlaying"
+        v-if="showWishButton"
         type="button"
-        class="music-controls__button"
-        title="Tắt nhạc"
-        aria-label="Dừng nhạc nền"
-        @click="stopMusic"
+        class="wish-reopen-button"
+        title="Gửi lời chúc"
+        aria-label="Mở popup gửi lời chúc"
+        @click="openWishDialog"
       >
-        <span aria-hidden="true">⏸</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 5h18v14H3V5Zm2 2v.6l7 5.1 7-5.1V7H5Zm14 10V9.7l-7 5.1-7-5.1V17h14Z" />
+        </svg>
       </button>
-      <button
-        v-if="!isMusicPlaying"
-        type="button"
-        class="music-controls__button"
-        title="Bật nhạc"
-        aria-label="Bật nhạc nền"
-        @click="playMusic"
-      >
-        <span aria-hidden="true">▶</span>
-      </button>
-      <button
-        type="button"
-        class="music-controls__button"
-        :disabled="musicTracks.length < 2"
-        title="Đổi nhạc"
-        aria-label="Chọn một bài nhạc ngẫu nhiên"
-        @click="playRandomTrack"
-      >
-        <span aria-hidden="true">⇄</span>
-      </button>
-      <!-- <span class="music-controls__track">{{ currentMusic?.name }}</span>
-      <p v-if="musicMessage" class="music-controls__message" role="status">
-        {{ musicMessage }}
-      </p> -->
+
+      <div v-if="musicTracks.length" class="music-controls">
+        <button
+          v-if="isMusicPlaying"
+          type="button"
+          class="music-controls__button"
+          title="Tắt nhạc"
+          aria-label="Dừng nhạc nền"
+          @click="stopMusic"
+        >
+          <span aria-hidden="true">⏸</span>
+        </button>
+        <button
+          v-if="!isMusicPlaying"
+          type="button"
+          class="music-controls__button"
+          title="Bật nhạc"
+          aria-label="Bật nhạc nền"
+          @click="playMusic"
+        >
+          <span aria-hidden="true">▶</span>
+        </button>
+        <button
+          type="button"
+          class="music-controls__button"
+          :disabled="musicTracks.length < 2"
+          title="Đổi nhạc"
+          aria-label="Chọn một bài nhạc ngẫu nhiên"
+          @click="playRandomTrack"
+        >
+          <span aria-hidden="true">⇄</span>
+        </button>
+      </div>
     </div>
-    <p v-else class="music-empty">
+    <p v-if="!musicTracks.length" class="music-empty">
       Thêm nhạc vào <code>src/assets/nhacnen</code> để phát nhạc nền.
     </p>
 
@@ -797,11 +828,42 @@ onUnmounted(() => {
   color: #fff;
 }
 
-.music-controls {
+.floating-controls {
   position: fixed;
   right: clamp(1rem, 4vw, 2.5rem);
   bottom: clamp(1rem, 4vh, 2rem);
   z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.65rem;
+}
+
+.wish-reopen-button {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border: 1px solid rgb(255 250 244 / 70%);
+  border-radius: 50%;
+  color: #fffaf4;
+  background: rgb(30 24 22 / 55%);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+}
+
+.wish-reopen-button:hover {
+  background: rgb(30 24 22 / 78%);
+}
+
+.wish-reopen-button svg {
+  width: 1.35rem;
+  height: 1.35rem;
+  fill: currentColor;
+}
+
+.music-controls {
   display: flex;
   align-items: center;
   overflow: hidden;
