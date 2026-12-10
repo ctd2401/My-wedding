@@ -151,6 +151,12 @@ function skipWish() {
   markWishPromptDone();
 }
 
+function resizeWishMessage(event: Event) {
+  const textarea = event.target as HTMLTextAreaElement;
+  textarea.style.height = "auto";
+  textarea.style.height = `${textarea.scrollHeight}px`;
+}
+
 async function submitWish() {
   const name = wishName.value.trim();
   const message = wishMessage.value.trim();
@@ -181,6 +187,11 @@ async function submitWish() {
     markWishPromptDone();
     wishName.value = "";
     wishMessage.value = "";
+    await nextTick();
+    const messageField = document.querySelector<HTMLTextAreaElement>("#wish-message");
+    if (messageField) {
+      messageField.style.height = "auto";
+    }
   } catch (error) {
     console.error("Không thể gửi lời chúc:", error);
     wishError.value = "Chưa gửi được lời chúc. Vui lòng thử lại.";
@@ -451,8 +462,8 @@ onUnmounted(() => {
       @cancel.prevent
     >
       <form class="wish-form" @submit.prevent="submitWish">
-        <p class="wish-form__eyebrow">Gửi lời yêu thương</p>
-        <h2 id="wish-title">Lời chúc gửi tới đôi trẻ?</h2>
+        <h3 class="wish-form__eyebrow">Gửi lời yêu thương</h3>
+        <!-- <h3 id="wish-title">Lời chúc gửi tới đôi trẻ</h3> -->
         <label for="wish-name">Tên của bạn</label>
         <input
           id="wish-name"
@@ -470,6 +481,7 @@ onUnmounted(() => {
           name="message"
           rows="4"
           maxlength="500"
+          @input="resizeWishMessage"
           required
         ></textarea>
         <p v-if="wishError" class="wish-form__error" role="alert">{{ wishError }}</p>
@@ -871,6 +883,7 @@ onUnmounted(() => {
 }
 
 .wish-dialog {
+  box-sizing: border-box;
   width: min(28rem, calc(100vw - 2rem));
   max-width: none;
   margin: auto;
@@ -927,7 +940,9 @@ onUnmounted(() => {
 }
 
 .wish-form textarea {
-  resize: vertical;
+  min-height: 7rem;
+  overflow: hidden;
+  resize: none;
 }
 
 .wish-form input:focus,
@@ -945,7 +960,10 @@ onUnmounted(() => {
   display: flex;
   justify-content: space-between;
   gap: 0.75rem;
-  margin-top: 0.6rem;
+  margin: 0.6rem -0.25rem -0.25rem;
+  padding: 0.25rem;
+  background: #fffaf4;
+  z-index: 2;
 }
 
 .wish-form__actions button {
@@ -1324,6 +1342,38 @@ onUnmounted(() => {
 }
 
 @media (max-width: 640px) {
+  .wish-dialog {
+    width: calc(100vw - 1rem);
+  }
+
+  .wish-form {
+    gap: 0.5rem;
+    padding: 1rem;
+  }
+
+  .wish-form h2 {
+    margin-bottom: 0.25rem;
+    font-size: 1.35rem;
+  }
+
+  .wish-form input,
+  .wish-form textarea {
+    padding: 0.55rem 0.65rem;
+  }
+
+  .wish-form textarea {
+    min-height: 3.25rem;
+  }
+
+  .wish-form__actions {
+    margin-top: 0.25rem;
+  }
+
+  .wish-form__actions button {
+    min-height: 2.5rem;
+    padding: 0.55rem 0.85rem;
+  }
+
   .invitation-section {
     gap: 1.5rem;
   }
