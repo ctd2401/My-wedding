@@ -1,0 +1,66 @@
+# wedding
+
+This template should help get you started developing with Vue 3 in Vite.
+
+## Wedding slideshow
+
+Open `/anhcuoi` to view the wedding photo slideshow. Add `.avif`, `.gif`, `.jpeg`,
+`.jpg`, `.png`, or `.webp` images to `src/assets/anhcuoi`. Photos are shown in
+filename order and advance every five seconds; use names such as `01-ceremony.jpg`
+to control their order.
+
+Add `.aac`, `.m4a`, `.mp3`, `.ogg`, or `.wav` audio files to
+`src/assets/nhacnen` for background music. Tracks play in filename order and
+repeat; use the on-page button to play or pause. If browser autoplay is blocked,
+select **Bật nhạc nền**.
+
+On the first visit, guests can submit their name and a wish or choose **Không
+gửi**. Submitted wishes are saved in `src/data/wishes.json` and displayed one
+at a time in the lower-left corner. The app needs its Node server to save wishes:
+use `npm run dev` for development, or run `npm run build` followed by `npm start`
+to serve the production site and API together.
+
+Scroll below the slideshow to find the 3D invitation book, rendered with
+`flipbook-vue`. Tap the cover to open it, drag a page to turn it, or tap an open
+page to return to the cover. The cover's QR code links to directions. A small
+compatibility patch prevents recursive Vue updates during page turns; npm
+install reapplies it automatically.
+
+## Recommended IDE Setup
+
+[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+
+## Recommended Browser Setup
+
+- Chromium-based browsers (Chrome, Edge, Brave, etc.):
+  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
+  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
+- Firefox:
+  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
+  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
+
+## Type Support for `.vue` Imports in TS
+
+TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) to make the TypeScript language service aware of `.vue` types.
+
+## Customize configuration
+
+See [Vite Configuration Reference](https://vite.dev/config/).
+
+## Project Setup
+
+```sh
+npm install
+```
+
+### Compile and Hot-Reload for Development
+
+```sh
+npm run dev
+```
+
+### Type-Check, Compile and Minify for Production
+
+```sh
+npm run build
+```
