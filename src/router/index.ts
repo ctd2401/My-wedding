@@ -9,11 +9,7 @@ const router = createRouter({
       component: () => import('../views/AnhCuoiView.vue'),
     },
     {
-      path: '/wedding',
-      redirect: '/',
-    },
-    {
-      path: '/about-us',
+      path: '/',
       component: () => import('../views/AnhCuoiView.vue'),
       beforeEnter: () => {
         if (typeof window === 'undefined') {
