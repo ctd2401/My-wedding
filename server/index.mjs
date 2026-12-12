@@ -8,6 +8,8 @@ const port = Number(process.env.PORT ?? 4174)
 const wishesFile = fileURLToPath(new URL('../src/data/wishes.json', import.meta.url))
 const wishesDirectory = resolve(wishesFile, '..')
 const distDirectory = resolve(fileURLToPath(new URL('../dist/', import.meta.url)))
+const weddingSubdomain = 'wedding.duychienbichhang.site'
+const rootDomain = 'duychienbichhang.site'
 const contentTypes = {
   '.aac': 'audio/aac',
   '.avif': 'image/avif',
@@ -185,10 +187,30 @@ try {
 
 const server = createServer(async (request, response) => {
   const pathname = new URL(request.url ?? '/', 'http://localhost').pathname
+  const hostname = (request.headers.host ?? '').split(':')[0].toLowerCase()
 
   try {
     if (pathname === '/api/wishes') {
       await handleWishes(request, response)
+      return
+    }
+
+    if (hostname === rootDomain || hostname === `www.${rootDomain}`) {
+      if (pathname === '/about-us') {
+        response.writeHead(301, { Location: `https://${weddingSubdomain}/` })
+        response.end()
+        return
+      }
+      if (pathname === '/wedding') {
+        response.writeHead(301, { Location: `https://${weddingSubdomain}/` })
+        response.end()
+        return
+      }
+    }
+
+    if (hostname === weddingSubdomain && (pathname === '/about-us' || pathname === '/wedding')) {
+      response.writeHead(301, { Location: '/' })
+      response.end()
       return
     }
 
@@ -210,6 +232,6 @@ const server = createServer(async (request, response) => {
   }
 })
 
-server.listen(port, process.env.HOST ?? '0.0.0.0', () => {
+server.listen(port, process.env.HOST ?? '127.0.0.1', () => {
   console.log(`Wedding server listening on port ${port}`)
 })

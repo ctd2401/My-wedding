@@ -4,7 +4,9 @@ This template should help get you started developing with Vue 3 in Vite.
 
 ## Wedding slideshow
 
-Open `/anhcuoi` to view the wedding photo slideshow. Add `.avif`, `.gif`, `.jpeg`,
+Open `https://wedding.duychienbichhang.site` to view the wedding photo slideshow.
+The legacy `/about-us` and `/wedding` paths redirect to the wedding subdomain or
+site root. Add `.avif`, `.gif`, `.jpeg`,
 `.jpg`, `.png`, or `.webp` images to `src/assets/anhcuoi`. Photos are shown in
 filename order and advance every five seconds; use names such as `01-ceremony.jpg`
 to control their order.
@@ -19,6 +21,21 @@ gửi**. Submitted wishes are saved in `src/data/wishes.json` and displayed one
 at a time in the lower-left corner. The app needs its Node server to save wishes:
 use `npm run dev` for development, or run `npm run build` followed by `npm start`
 to serve the production site and API together.
+
+### Deploy behind Nginx with HTTPS
+
+On an Ubuntu/Debian server, point the `wedding` DNS A/AAAA record to the server
+and allow inbound ports 80 and 443. Build the app, start `npm start` as a
+persistent service on the server, then run this from the project directory:
+
+```sh
+sudo bash deploy/setup-nginx-ssl.sh your-email@example.com
+```
+
+The script installs Nginx and Certbot, proxies requests to `127.0.0.1:4174`,
+and obtains a Let's Encrypt certificate for
+`https://wedding.duychienbichhang.site`. The Node server binds to localhost by
+default so clients use Nginx rather than reaching the app port directly.
 
 Scroll below the slideshow to find the 3D invitation book, rendered with
 `flipbook-vue`. Tap the cover to open it, drag a page to turn it, or tap an open

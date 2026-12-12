@@ -5,12 +5,29 @@ const router = createRouter({
   routes: [
     {
       path: '/',
-      redirect: '/about-us',
+      name: 'anhcuoi',
+      component: () => import('../views/AnhCuoiView.vue'),
+    },
+    {
+      path: '/wedding',
+      redirect: '/',
     },
     {
       path: '/about-us',
-      name: 'anhcuoi',
       component: () => import('../views/AnhCuoiView.vue'),
+      beforeEnter: () => {
+        if (typeof window === 'undefined') {
+          return '/'
+        }
+
+        const hostname = window.location.hostname.toLowerCase()
+        if (hostname === 'duychienbichhang.site' || hostname === 'www.duychienbichhang.site') {
+          window.location.replace('https://wedding.duychienbichhang.site/')
+          return false
+        }
+
+        return '/'
+      },
     },
   ],
 })
