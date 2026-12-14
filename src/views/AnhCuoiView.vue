@@ -82,8 +82,8 @@ type Countdown = {
   seconds: number;
 };
 
-const groomWeddingTime = Date.UTC(2027, 0, 17, 4, 30);
-const brideWeddingTime = Date.UTC(2027, 0, 17, 2, 0);
+const groomWeddingTime = Date.UTC(2027, 0, 17, 11, 30);
+const brideWeddingTime = Date.UTC(2027, 0, 16, 18, 0);
 const countdownNow = ref(Date.now());
 
 function getCountdown(targetTime: number): Countdown {
@@ -495,7 +495,7 @@ onUnmounted(() => {
       <form class="wish-form" @submit.prevent="submitWish">
         <h3 class="wish-form__eyebrow">Gửi lời yêu thương</h3>
         <!-- <h3 id="wish-title">Lời chúc gửi tới đôi trẻ</h3> -->
-        <label for="wish-name">Tên của bạn</label>
+        <label for="wish-name">Tên quý khách</label>
         <input
           id="wish-name"
           v-model="wishName"
@@ -547,7 +547,7 @@ onUnmounted(() => {
             <p>
               Em họ chú rể là đồng nghiệp cùng khoa với cô dâu. Cô đã giới thiệu cô dâu
               cho chú rể. Sau một khoảng thời gian nhắn tin, họ quyết định gặp nhau vào
-              ngày 30/4/2025. Buổi hẹn bắt đầu bằng một cơn mưa, một sự ngại ngùng và một
+              ngày 1/5/2025. Buổi hẹn bắt đầu bằng một cơn mưa, một sự ngại ngùng và một
               nụ cười. Nhưng từ đó, họ đã bắt đầu một hành trình đầy yêu thương và hạnh
               phúc.
             </p>
@@ -663,7 +663,8 @@ onUnmounted(() => {
         aria-label="Đếm ngược lễ nhà gái"
       >
         <p class="wedding-countdown__label">Nhà gái</p>
-        <p class="wedding-countdown__time">09:00</p>
+        <p class="wedding-countdown__time">18:00</p>
+        <p class="wedding-countdown__time">16/01/2027</p>
         <div class="wedding-countdown__units">
           <span
             ><strong>{{ brideCountdown.days }}</strong
