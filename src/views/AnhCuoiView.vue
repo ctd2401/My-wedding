@@ -63,17 +63,19 @@ const showWishButton = ref(false);
 const wishes = ref<WeddingWish[]>([]);
 const currentWishIndex = ref(0);
 const currentWish = computed(() => wishes.value[currentWishIndex.value]);
-// The package documents a null cover placeholder but omits it from its type.
-const invitationPages = ([
-  null,
+const invitationPanels = [
   invitationCover,
   invitationLeft,
   invitationRight,
-] as unknown) as string[];
+] as const;
+// The package documents a null cover placeholder but omits it from its type.
+const invitationPages = ([null, ...invitationPanels] as unknown) as string[];
 const invitationOpen = ref(false);
 const invitationTurning = ref(false);
 const invitationClosing = ref(false);
 const invitationFlipbook = ref<InvitationFlipbookHandle | null>(null);
+const mobileInvitationPage = ref(0);
+const mobileDragStart = ref<{ x: number; y: number } | null>(null);
 const storySection = ref<HTMLElement | null>(null);
 type Countdown = {
   days: number;
@@ -220,6 +222,42 @@ function showNextPhoto() {
 
 function showPreviousPhoto() {
   currentIndex.value = (currentIndex.value - 1 + photos.length) % photos.length;
+}
+
+function handleMobileInvitationPointerDown(event: PointerEvent) {
+  if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
+
+  mobileDragStart.value = { x: event.clientX, y: event.clientY };
+  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+}
+
+function handleMobileInvitationPointerUp(event: PointerEvent) {
+  const start = mobileDragStart.value;
+  mobileDragStart.value = null;
+  if (!start) return;
+
+  const deltaX = event.clientX - start.x;
+  const deltaY = event.clientY - start.y;
+  if (Math.abs(deltaX) < 40 || Math.abs(deltaX) <= Math.abs(deltaY) * 1.2) return;
+
+  if (deltaX < 0) {
+    mobileInvitationPage.value = Math.min(
+      mobileInvitationPage.value + 1,
+      invitationPanels.length - 1,
+    );
+  } else {
+    mobileInvitationPage.value = Math.max(mobileInvitationPage.value - 1, 0);
+  }
+}
+
+function handleMobileInvitationKeydown(event: KeyboardEvent) {
+  if (event.key === "ArrowRight" && mobileInvitationPage.value < invitationPanels.length - 1) {
+    event.preventDefault();
+    mobileInvitationPage.value += 1;
+  } else if (event.key === "ArrowLeft" && mobileInvitationPage.value > 0) {
+    event.preventDefault();
+    mobileInvitationPage.value -= 1;
+  }
 }
 
 function turnInvitationByTap() {
@@ -594,7 +632,10 @@ onUnmounted(() => {
     <div class="invitation-section__intro">
       <p class="invitation-section__eyebrow">Save the date</p>
       <h2 id="invitation-title">Thiệp mời</h2>
-      <p>Chạm/kéo trang để mở hoặc khép thiệp.</p>
+      <p class="invitation-section__desktop-hint">Chạm/kéo trang để mở hoặc khép thiệp.</p>
+      <p class="invitation-section__mobile-hint">
+        Vuốt ngang để xem lần lượt bìa, trang trái và trang phải.
+      </p>
     </div>
 
     <div class="invitation-book-layout">
@@ -604,6 +645,7 @@ onUnmounted(() => {
       >
         <p class="wedding-countdown__label">Nhà trai</p>
         <p class="wedding-countdown__time">11:30</p>
+        <p class="wedding-countdown__time">17/01/2027</p>
         <div class="wedding-countdown__units">
           <span
             ><strong>{{ groomCountdown.days }}</strong
@@ -656,6 +698,25 @@ onUnmounted(() => {
           @flip-left-end="handleFlipEnd"
           @flip-right-end="handleFlipEnd"
         />
+        <div
+          class="invitation-mobile-book"
+          role="group"
+          tabindex="0"
+          :aria-label="`Thiệp cưới: ${['Bìa', 'Trang trái', 'Trang phải'][mobileInvitationPage]}`"
+          @pointerdown="handleMobileInvitationPointerDown"
+          @pointerup="handleMobileInvitationPointerUp"
+          @pointercancel="mobileDragStart = null"
+          @keydown="handleMobileInvitationKeydown"
+        >
+          <img
+            :src="invitationPanels[mobileInvitationPage]"
+            :alt="`Thiệp cưới - ${['bìa', 'trang trái', 'trang phải'][mobileInvitationPage]}`"
+            draggable="false"
+          />
+          <span class="invitation-mobile-book__page" aria-live="polite">
+            {{ mobileInvitationPage + 1 }} / {{ invitationPanels.length }}
+          </span>
+        </div>
       </div>
 
       <aside
@@ -1238,6 +1299,11 @@ onUnmounted(() => {
   font-size: 0.95rem;
 }
 
+.invitation-section__mobile-hint,
+.invitation-mobile-book {
+  display: none;
+}
+
 .invitation-book-frame {
   width: min(92vw, 900px);
   aspect-ratio: 1.42;
@@ -1450,6 +1516,61 @@ onUnmounted(() => {
   .invitation-book-frame {
     width: min(92vw, 420px);
     aspect-ratio: 0.72;
+  }
+
+  .invitation-section__desktop-hint {
+    display: none;
+  }
+
+  .invitation-section__mobile-hint {
+    display: block;
+  }
+
+  .invitation-book {
+    display: none;
+  }
+
+  .invitation-mobile-book {
+    position: relative;
+    display: grid;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    place-items: center;
+    border-radius: 18px;
+    background: rgb(255 250 244 / 72%);
+    cursor: grab;
+    touch-action: pan-y;
+    user-select: none;
+  }
+
+  .invitation-mobile-book:active {
+    cursor: grabbing;
+  }
+
+  .invitation-mobile-book:focus-visible {
+    outline: 3px solid #9a3e17;
+    outline-offset: 6px;
+  }
+
+  .invitation-mobile-book img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    -webkit-user-drag: none;
+  }
+
+  .invitation-mobile-book__page {
+    position: absolute;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    padding: 0.25rem 0.55rem;
+    border-radius: 999px;
+    color: #fffaf4;
+    background: rgb(48 38 32 / 68%);
+    font-size: 0.75rem;
   }
 
   .invitation-book-layout .invitation-book-frame {

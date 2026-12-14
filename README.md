@@ -37,11 +37,12 @@ and obtains a Let's Encrypt certificate for
 `https://wedding.duychienbichhang.site`. The Node server binds to localhost by
 default so clients use Nginx rather than reaching the app port directly.
 
-Scroll below the slideshow to find the 3D invitation book, rendered with
-`flipbook-vue`. Tap the cover to open it, drag a page to turn it, or tap an open
-page to return to the cover. The cover's QR code links to directions. A small
-compatibility patch prevents recursive Vue updates during page turns; npm
-install reapplies it automatically.
+Scroll below the slideshow to find the invitation. On desktop, the 3D book is
+rendered with `flipbook-vue`: tap the cover to open it, drag a page to turn it,
+or tap an open page to return to the cover. On mobile, swipe horizontally to
+view the cover, left page, and right page in order. The cover's QR code links to
+directions. A small compatibility patch prevents recursive Vue updates during
+page turns; npm install reapplies it automatically.
 
 ## Recommended IDE Setup
 
