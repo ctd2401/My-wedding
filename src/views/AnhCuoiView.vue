@@ -20,6 +20,8 @@ type WeddingWish = {
   createdAt: string;
 };
 
+type WeddingSide = "groom" | "bride";
+
 const photos = Object.entries(
   import.meta.glob<string>("@/assets/anhcuoi/*.{avif,gif,jpeg,jpg,png,webp,JPG}", {
     eager: true,
@@ -49,6 +51,15 @@ const musicTracks = Object.entries(
 
 const currentIndex = ref(0);
 const currentPhoto = computed(() => photos[currentIndex.value]);
+const slideshowPhotos = computed(() => {
+  if (!photos.length) return [];
+  return Array.from(
+    { length: 4 },
+    (_, position) =>
+      photos[(currentIndex.value + position - 1 + photos.length) % photos.length]
+  );
+});
+const photoAdvancing = ref(false);
 const currentMusicIndex = ref(0);
 const currentMusic = computed(() => musicTracks[currentMusicIndex.value]);
 const audioPlayer = ref<HTMLAudioElement | null>(null);
@@ -63,11 +74,7 @@ const showWishButton = ref(false);
 const wishes = ref<WeddingWish[]>([]);
 const currentWishIndex = ref(0);
 const currentWish = computed(() => wishes.value[currentWishIndex.value]);
-const invitationPanels = [
-  invitationCover,
-  invitationLeft,
-  invitationRight,
-] as const;
+const invitationPanels = [invitationCover, invitationLeft, invitationRight] as const;
 // The package documents a null cover placeholder but omits it from its type.
 const invitationPages = ([null, ...invitationPanels] as unknown) as string[];
 const invitationOpen = ref(false);
@@ -76,6 +83,12 @@ const invitationClosing = ref(false);
 const invitationFlipbook = ref<InvitationFlipbookHandle | null>(null);
 const mobileInvitationPage = ref(0);
 const mobileDragStart = ref<{ x: number; y: number } | null>(null);
+const weddingEnvelopeState = ref<
+  Record<WeddingSide, { opening: boolean; qrVisible: boolean }>
+>({
+  groom: { opening: false, qrVisible: false },
+  bride: { opening: false, qrVisible: false },
+});
 const storySection = ref<HTMLElement | null>(null);
 type Countdown = {
   days: number;
@@ -84,8 +97,9 @@ type Countdown = {
   seconds: number;
 };
 
-const groomWeddingTime = Date.UTC(2027, 0, 17, 11, 30);
-const brideWeddingTime = Date.UTC(2027, 0, 16, 18, 0);
+const vietnamUtcOffsetMs = 7 * 60 * 60 * 1000;
+const groomWeddingTime = Date.UTC(2027, 0, 17, 11, 30) - vietnamUtcOffsetMs;
+const brideWeddingTime = Date.UTC(2027, 0, 16, 18, 0) - vietnamUtcOffsetMs;
 const countdownNow = ref(Date.now());
 
 function getCountdown(targetTime: number): Countdown {
@@ -105,6 +119,9 @@ let slideshowTimer: ReturnType<typeof setInterval> | undefined;
 let wishRotationTimer: ReturnType<typeof setInterval> | undefined;
 let wishRefreshTimer: ReturnType<typeof setInterval> | undefined;
 let countdownTimer: ReturnType<typeof setInterval> | undefined;
+const weddingQrRevealTimers: Partial<
+  Record<WeddingSide, ReturnType<typeof setTimeout>>
+> = {};
 let storyObserver: IntersectionObserver | undefined;
 
 function isWeddingWish(value: unknown): value is WeddingWish {
@@ -217,11 +234,14 @@ async function submitWish() {
 }
 
 function showNextPhoto() {
-  currentIndex.value = (currentIndex.value + 1) % photos.length;
+  if (photoAdvancing.value || photos.length < 2) return;
+  photoAdvancing.value = true;
 }
 
-function showPreviousPhoto() {
-  currentIndex.value = (currentIndex.value - 1 + photos.length) % photos.length;
+function handleSlideshowTransitionEnd(event: TransitionEvent) {
+  if (event.propertyName !== "transform" || !photoAdvancing.value) return;
+  currentIndex.value = (currentIndex.value + 1) % photos.length;
+  photoAdvancing.value = false;
 }
 
 function handleMobileInvitationPointerDown(event: PointerEvent) {
@@ -243,7 +263,7 @@ function handleMobileInvitationPointerUp(event: PointerEvent) {
   if (deltaX < 0) {
     mobileInvitationPage.value = Math.min(
       mobileInvitationPage.value + 1,
-      invitationPanels.length - 1,
+      invitationPanels.length - 1
     );
   } else {
     mobileInvitationPage.value = Math.max(mobileInvitationPage.value - 1, 0);
@@ -251,13 +271,35 @@ function handleMobileInvitationPointerUp(event: PointerEvent) {
 }
 
 function handleMobileInvitationKeydown(event: KeyboardEvent) {
-  if (event.key === "ArrowRight" && mobileInvitationPage.value < invitationPanels.length - 1) {
+  if (
+    event.key === "ArrowRight" &&
+    mobileInvitationPage.value < invitationPanels.length - 1
+  ) {
     event.preventDefault();
     mobileInvitationPage.value += 1;
   } else if (event.key === "ArrowLeft" && mobileInvitationPage.value > 0) {
     event.preventDefault();
     mobileInvitationPage.value -= 1;
   }
+}
+
+function openWeddingEnvelope(side: WeddingSide) {
+  const envelope = weddingEnvelopeState.value[side];
+  if (envelope.opening || envelope.qrVisible) return;
+
+  envelope.opening = true;
+  weddingQrRevealTimers[side] = setTimeout(() => {
+    envelope.qrVisible = true;
+  }, 650);
+}
+
+function saveQrImage(imageUrl: string, filename: string) {
+  const downloadLink = document.createElement("a");
+  downloadLink.href = imageUrl;
+  downloadLink.download = filename;
+  document.body.append(downloadLink);
+  downloadLink.click();
+  downloadLink.remove();
 }
 
 function turnInvitationByTap() {
@@ -424,6 +466,7 @@ onUnmounted(() => {
   if (wishRefreshTimer) {
     clearInterval(wishRefreshTimer);
   }
+  Object.values(weddingQrRevealTimers).forEach((timer) => clearTimeout(timer));
   storyObserver?.disconnect();
   audioPlayer.value?.pause();
 });
@@ -432,9 +475,21 @@ onUnmounted(() => {
 <template>
   <main class="slideshow">
     <Transition name="fade" mode="out-in">
-      <div v-if="currentPhoto" :key="currentPhoto" class="slideshow__visual">
-        <img class="slideshow__backdrop" :src="currentPhoto" alt="" aria-hidden="true" />
-        <img class="slideshow__photo" :src="currentPhoto" alt="Ảnh cưới" />
+      <div v-if="currentPhoto" class="slideshow__visual">
+        <div
+          class="slideshow__track"
+          :class="{ 'is-advancing': photoAdvancing }"
+          @transitionend="handleSlideshowTransitionEnd"
+        >
+          <img
+            v-for="(photo, position) in slideshowPhotos"
+            :key="position"
+            class="slideshow__photo"
+            :src="photo"
+            :alt="position === 1 ? 'Ảnh cưới hiện tại' : ''"
+            :aria-hidden="position !== 1"
+          />
+        </div>
       </div>
       <div v-else class="slideshow__empty">
         <p class="slideshow__eyebrow">Our wedding</p>
@@ -467,7 +522,9 @@ onUnmounted(() => {
         @click="openWishDialog"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3 5h18v14H3V5Zm2 2v.6l7 5.1 7-5.1V7H5Zm14 10V9.7l-7 5.1-7-5.1V17h14Z" />
+          <path
+            d="M3 5h18v14H3V5Zm2 2v.6l7 5.1 7-5.1V7H5Zm14 10V9.7l-7 5.1-7-5.1V17h14Z"
+          />
         </svg>
       </button>
 
@@ -507,15 +564,6 @@ onUnmounted(() => {
     <p v-if="!musicTracks.length" class="music-empty">
       Thêm nhạc vào <code>src/assets/nhacnen</code> để phát nhạc nền.
     </p>
-
-    <!-- <nav v-if="photos.length > 1" class="slideshow__controls" aria-label="Điều khiển trình chiếu">
-      <button type="button" aria-label="Ảnh trước" @click="showPreviousPhoto">‹</button>
-      <span aria-live="polite">
-        {{ String(currentIndex + 1).padStart(2, '0') }} /
-        {{ String(photos.length).padStart(2, '0') }}
-      </span>
-      <button type="button" aria-label="Ảnh tiếp theo" @click="showNextPhoto">›</button>
-    </nav> -->
 
     <Transition name="wish-fade" mode="out-in">
       <p v-if="currentWish" :key="currentWish.id" class="wish-ticker" aria-live="polite">
@@ -576,44 +624,55 @@ onUnmounted(() => {
         <article class="story-card story-reveal">
           <span class="story-card__hearts" aria-hidden="true">
             <svg viewBox="0 0 48 48" focusable="false">
-              <path d="M24 40S4 28 4 16a9 9 0 0 1 16-6l4 4 4-4a9 9 0 0 1 16 6C44 28 24 40 24 40Z" />
-              <path d="M24 33S12 26 12 18a5 5 0 0 1 9-3l3 3 3-3a5 5 0 0 1 9 3C36 26 24 33 24 33Z" />
+              <path
+                d="M24 40S4 28 4 16a9 9 0 0 1 16-6l4 4 4-4a9 9 0 0 1 16 6C44 28 24 40 24 40Z"
+              />
+              <path
+                d="M24 33S12 26 12 18a5 5 0 0 1 9-3l3 3 3-3a5 5 0 0 1 9 3C36 26 24 33 24 33Z"
+              />
             </svg>
           </span>
           <div>
             <h3>Nhân duyên sắp đặt</h3>
             <p>
-              Em họ chú rể là đồng nghiệp cùng khoa với cô dâu. Cô đã giới thiệu cô dâu
-              cho chú rể. Sau một khoảng thời gian nhắn tin, họ quyết định gặp nhau vào
-              ngày 1/5/2025. Buổi hẹn bắt đầu bằng một cơn mưa, một sự ngại ngùng và một
-              nụ cười. Nhưng từ đó, họ đã bắt đầu một hành trình đầy yêu thương và hạnh
-              phúc.
+              Em họ của chú rể, cũng là đồng nghiệp cùng khoa với cô dâu, đã giới thiệu
+              hai người với nhau. Sau một khoảng thời gian nhắn tin, chúng mình quyết định
+              gặp nhau vào ngày 1/5/2025. Buổi hẹn bắt đầu bằng một cơn mưa, một sự ngại
+              ngùng và một nụ cười. Nhưng từ đó, chúng mình đã bắt đầu một hành trình đầy yêu thương
+              và hạnh phúc.
             </p>
           </div>
         </article>
         <article class="story-card story-reveal">
           <span class="story-card__hearts" aria-hidden="true">
             <svg viewBox="0 0 48 48" focusable="false">
-              <path d="M24 40S4 28 4 16a9 9 0 0 1 16-6l4 4 4-4a9 9 0 0 1 16 6C44 28 24 40 24 40Z" />
-              <path d="M24 33S12 26 12 18a5 5 0 0 1 9-3l3 3 3-3a5 5 0 0 1 9 3C36 26 24 33 24 33Z" />
+              <path
+                d="M24 40S4 28 4 16a9 9 0 0 1 16-6l4 4 4-4a9 9 0 0 1 16 6C44 28 24 40 24 40Z"
+              />
+              <path
+                d="M24 33S12 26 12 18a5 5 0 0 1 9-3l3 3 3-3a5 5 0 0 1 9 3C36 26 24 33 24 33Z"
+              />
             </svg>
           </span>
           <div>
             <h3>Hành trình tình yêu</h3>
             <p>
               Qua từng niềm vui, thử thách và những khoảnh khắc sẻ chia, chúng mình học
-              cách lắng nghe, tin tưởng và đồng hành cùng nhau. Ngày 23/6/2025, chú rể lấy hết
-              can đảm lòng mình tỏ tình và đã thành công. Từ đó chúng mình bên nhau,
-              chiều theo những sở thích của nhau, tôn trọng và ủng hộ những quyết định của
-              nhau.
+              cách lắng nghe, tin tưởng và đồng hành cùng nhau. Ngày 23/6/2025, chú rể lấy
+              hết can đảm tỏ tình và đã thành công. Từ đó chúng mình bên nhau, chiều theo
+              những sở thích của nhau, tôn trọng và ủng hộ những quyết định của nhau.
             </p>
           </div>
         </article>
         <article class="story-card story-reveal">
           <span class="story-card__hearts" aria-hidden="true">
             <svg viewBox="0 0 48 48" focusable="false">
-              <path d="M24 40S4 28 4 16a9 9 0 0 1 16-6l4 4 4-4a9 9 0 0 1 16 6C44 28 24 40 24 40Z" />
-              <path d="M24 33S12 26 12 18a5 5 0 0 1 9-3l3 3 3-3a5 5 0 0 1 9 3C36 26 24 33 24 33Z" />
+              <path
+                d="M24 40S4 28 4 16a9 9 0 0 1 16-6l4 4 4-4a9 9 0 0 1 16 6C44 28 24 40 24 40Z"
+              />
+              <path
+                d="M24 33S12 26 12 18a5 5 0 0 1 9-3l3 3 3-3a5 5 0 0 1 9 3C36 26 24 33 24 33Z"
+              />
             </svg>
           </span>
           <div>
@@ -632,7 +691,9 @@ onUnmounted(() => {
     <div class="invitation-section__intro">
       <p class="invitation-section__eyebrow">Save the date</p>
       <h2 id="invitation-title">Thiệp mời</h2>
-      <p class="invitation-section__desktop-hint">Chạm/kéo trang để mở hoặc khép thiệp.</p>
+      <p class="invitation-section__desktop-hint">
+        Chạm/kéo trang để mở hoặc khép thiệp.
+      </p>
       <p class="invitation-section__mobile-hint">
         Vuốt ngang để xem lần lượt bìa, trang trái và trang phải.
       </p>
@@ -702,7 +763,9 @@ onUnmounted(() => {
           class="invitation-mobile-book"
           role="group"
           tabindex="0"
-          :aria-label="`Thiệp cưới: ${['Bìa', 'Trang trái', 'Trang phải'][mobileInvitationPage]}`"
+          :aria-label="`Thiệp cưới: ${
+            ['Bìa', 'Trang trái', 'Trang phải'][mobileInvitationPage]
+          }`"
           @pointerdown="handleMobileInvitationPointerDown"
           @pointerup="handleMobileInvitationPointerUp"
           @pointercancel="mobileDragStart = null"
@@ -710,7 +773,9 @@ onUnmounted(() => {
         >
           <img
             :src="invitationPanels[mobileInvitationPage]"
-            :alt="`Thiệp cưới - ${['bìa', 'trang trái', 'trang phải'][mobileInvitationPage]}`"
+            :alt="`Thiệp cưới - ${
+              ['bìa', 'trang trái', 'trang phải'][mobileInvitationPage]
+            }`"
             draggable="false"
           />
           <span class="invitation-mobile-book__page" aria-live="polite">
@@ -758,19 +823,113 @@ onUnmounted(() => {
 
   <section class="wedding-qr-section" aria-labelledby="wedding-qr-title">
     <div class="wedding-qr-section__intro">
-      <h2 id="wedding-qr-title">Quét mã QR để mừng cưới</h2>
+      <h2 id="wedding-qr-title">Lì Xì Hạnh Phúc</h2>
     </div>
     <div class="wedding-qr-list">
       <div class="wedding-qr-item">
-        <img :src="groomQr" alt="Mã QR mừng cưới nhà trai" />
-        <span>Nhà trai</span>
+        <button
+          v-if="!weddingEnvelopeState.groom.qrVisible"
+          class="wedding-envelope-button"
+          :class="{ 'is-opening': weddingEnvelopeState.groom.opening }"
+          type="button"
+          :aria-expanded="weddingEnvelopeState.groom.qrVisible"
+          aria-controls="wedding-qr-groom"
+          :aria-label="
+            weddingEnvelopeState.groom.opening
+              ? 'Đang mở lì xì nhà trai'
+              : 'Mở lì xì nhà trai'
+          "
+          @click="openWeddingEnvelope('groom')"
+        >
+          <span
+            class="wedding-red-envelope wedding-red-envelope--groom"
+            aria-hidden="true"
+          >
+            <span class="wedding-red-envelope__seal">囍</span>
+          </span>
+          <span class="wedding-envelope-button__hint">Chạm để mở</span>
+        </button>
+        <Transition name="wedding-qr-reveal">
+          <div
+            v-if="weddingEnvelopeState.groom.qrVisible"
+            id="wedding-qr-groom"
+            class="wedding-qr-item__code"
+          >
+            <img :src="groomQr" alt="Mã QR mừng cưới nhà trai" />
+            <span>Nhà trai</span>
+            <button
+              class="wedding-qr-download"
+              type="button"
+              @click="saveQrImage(groomQr, 'li-xi-nha-trai.jpg')"
+            >
+              Lưu ảnh QR
+            </button>
+          </div>
+        </Transition>
       </div>
       <div class="wedding-qr-item">
-        <img :src="brideQr" alt="Mã QR mừng cưới nhà gái" />
-        <span>Nhà gái</span>
+        <button
+          v-if="!weddingEnvelopeState.bride.qrVisible"
+          class="wedding-envelope-button"
+          :class="{ 'is-opening': weddingEnvelopeState.bride.opening }"
+          type="button"
+          :aria-expanded="weddingEnvelopeState.bride.qrVisible"
+          aria-controls="wedding-qr-bride"
+          :aria-label="
+            weddingEnvelopeState.bride.opening
+              ? 'Đang mở lì xì nhà gái'
+              : 'Mở lì xì nhà gái'
+          "
+          @click="openWeddingEnvelope('bride')"
+        >
+          <span
+            class="wedding-red-envelope wedding-red-envelope--bride"
+            aria-hidden="true"
+          >
+            <span class="wedding-red-envelope__seal">囍</span>
+          </span>
+          <span class="wedding-envelope-button__hint">Chạm để mở</span>
+        </button>
+        <Transition name="wedding-qr-reveal">
+          <div
+            v-if="weddingEnvelopeState.bride.qrVisible"
+            id="wedding-qr-bride"
+            class="wedding-qr-item__code"
+          >
+            <img :src="brideQr" alt="Mã QR mừng cưới nhà gái" />
+            <span>Nhà gái</span>
+            <button
+              class="wedding-qr-download"
+              type="button"
+              @click="saveQrImage(brideQr, 'li-xi-nha-gai.jpg')"
+            >
+              Lưu ảnh QR
+            </button>
+          </div>
+        </Transition>
       </div>
     </div>
   </section>
+
+  <footer class="thank-you-section" aria-labelledby="thank-you-title">
+    <div class="thank-you-section__inner">
+      <div class="thank-you-section__copy">
+        <p class="thank-you-section__eyebrow">With gratitude</p>
+        <h2 id="thank-you-title">Lời cảm ơn</h2>
+        <p>
+          Chúng mình xin chân thành cảm ơn gia đình, bạn bè và quý khách đã dành
+          thời gian đến chung vui, gửi lời chúc và sẻ chia niềm hạnh phúc trong
+          ngày trọng đại. Sự hiện diện của mọi người là món quà quý giá, góp phần
+          làm ngày vui của chúng mình thêm trọn vẹn.
+        </p>
+        <p class="thank-you-section__signature">
+          Trân trọng,<br />
+          <strong style="font-style: italic;">Duy Chiến &amp; Bích Hằng</strong>
+        </p>
+      </div>
+      <div class="thank-you-section__photo-frame" aria-hidden="true"></div>
+    </div>
+  </footer>
 </template>
 
 <style scoped>
@@ -785,8 +944,6 @@ onUnmounted(() => {
 }
 
 .slideshow__visual,
-.slideshow__backdrop,
-.slideshow__photo,
 .slideshow__shade {
   position: absolute;
   inset: 0;
@@ -794,15 +951,23 @@ onUnmounted(() => {
   height: 100%;
 }
 
-.slideshow__backdrop {
-  object-fit: cover;
-  filter: blur(24px) brightness(0.42) saturate(0.82);
-  transform: scale(1.1);
+.slideshow__track {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  width: 133.333333%;
+}
+
+.slideshow__track.is-advancing {
+  transform: translateX(-25%);
+  transition: transform 650ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .slideshow__photo {
-  object-fit: contain;
-  filter: drop-shadow(0 12px 28px rgb(0 0 0 / 42%));
+  flex: 0 0 25%;
+  width: 25%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .slideshow__shade {
@@ -836,43 +1001,6 @@ onUnmounted(() => {
   font-family: "Segoe UI", "Noto Sans", Arial, sans-serif;
   font-size: clamp(2rem, 5vw, 4rem);
   font-weight: 400;
-}
-
-.slideshow__controls {
-  position: absolute;
-  right: 0;
-  bottom: clamp(2rem, 7vh, 4rem);
-  left: 0;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 1.5rem;
-}
-
-.slideshow__controls button {
-  display: grid;
-  width: 2.75rem;
-  height: 2.75rem;
-  place-items: center;
-  border: 1px solid rgb(255 250 244 / 70%);
-  border-radius: 50%;
-  color: inherit;
-  background: rgb(30 24 22 / 24%);
-  font-size: 1.75rem;
-  line-height: 1;
-  cursor: pointer;
-  transition: background-color 180ms ease;
-}
-
-.slideshow__controls button:hover {
-  background: rgb(30 24 22 / 60%);
-}
-
-.slideshow__count {
-  position: absolute;
-  right: 2rem;
-  bottom: 2rem;
 }
 
 .slideshow__empty {
@@ -1261,6 +1389,19 @@ onUnmounted(() => {
     transform: none;
     transition: none;
   }
+
+  .wedding-red-envelope {
+    transition-duration: 1ms;
+  }
+
+  .is-opened .wedding-red-envelope--groom,
+  .is-opened .wedding-red-envelope--bride {
+    animation-duration: 1ms;
+  }
+
+  .wedding-qr-reveal-enter-active {
+    transition-duration: 1ms;
+  }
 }
 
 .invitation-section {
@@ -1429,6 +1570,11 @@ onUnmounted(() => {
   gap: 0.5rem;
 }
 
+.wedding-qr-section__intro p {
+  margin: 0;
+  color: #775a4a;
+}
+
 .wedding-qr-section__eyebrow {
   font-size: 0.72rem;
   letter-spacing: 0.28em;
@@ -1437,26 +1583,179 @@ onUnmounted(() => {
 
 .wedding-qr-section__intro h2 {
   margin: 0;
-  font-family: "Segoe UI", "Noto Sans", Arial, sans-serif;
+  font-family: Georgia, "Times New Roman", serif;
   font-size: clamp(2.2rem, 6vw, 4rem);
   font-weight: 400;
 }
 
 .wedding-qr-list {
-  width: min(92vw, 980px);
+  width: min(94vw, 980px);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
-  gap: clamp(4rem, 18vw, 14rem);
+  gap: clamp(0.75rem, 4vw, 4rem);
 }
 
 .wedding-qr-item {
   display: grid;
+  min-width: 0;
+  min-height: clamp(14rem, 35vw, 22rem);
+  align-content: center;
   justify-items: center;
   gap: clamp(0.8rem, 2vh, 1.25rem);
   font-family: "Segoe UI", "Noto Sans", Arial, sans-serif;
-  font-size: clamp(1.25rem, 3vw, 1.8rem);
+  font-size: clamp(1.05rem, 2.5vw, 1.8rem);
   font-weight: 700;
+}
+
+.wedding-qr-item__code {
+  display: grid;
+  justify-items: center;
+  gap: clamp(0.8rem, 2vh, 1.25rem);
+}
+
+.wedding-envelope-button {
+  position: relative;
+  display: grid;
+  width: 100%;
+  min-height: clamp(14rem, 35vw, 22rem);
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wedding-envelope-button:focus-visible {
+  border-radius: 1rem;
+  outline: 3px solid #9a3e17;
+  outline-offset: 4px;
+}
+
+.wedding-envelope-button.is-opening {
+  pointer-events: none;
+}
+
+.wedding-red-envelope {
+  position: absolute;
+  top: 43%;
+  left: 50%;
+  display: grid;
+  width: clamp(5rem, 12vw, 8rem);
+  aspect-ratio: 0.68;
+  place-items: center;
+  border: 2px solid #f3d37b;
+  border-radius: 0.75rem;
+  background: linear-gradient(
+      135deg,
+      transparent 48%,
+      rgb(255 222 130 / 72%) 49%,
+      transparent 51%
+    ),
+    linear-gradient(225deg, transparent 48%, rgb(255 222 130 / 58%) 49%, transparent 51%),
+    linear-gradient(145deg, #ed3032, #c90d1d 56%, #a90619);
+  box-shadow: inset 0 0 0 4px rgb(255 223 143 / 18%), 0 16px 30px rgb(83 27 19 / 24%);
+  transition: left 650ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.wedding-red-envelope::before {
+  position: absolute;
+  inset: 0.2rem;
+  border: 1px solid rgb(255 224 145 / 72%);
+  border-radius: 0.55rem;
+  content: "";
+  pointer-events: none;
+}
+
+.wedding-red-envelope--groom {
+  transform: translate(-50%, -50%) rotate(-12deg);
+}
+
+.wedding-red-envelope--bride {
+  transform: translate(-50%, -50%) rotate(12deg);
+}
+
+.wedding-red-envelope__seal {
+  z-index: 1;
+  display: grid;
+  width: 2.8rem;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 2px solid #fff0bd;
+  border-radius: 50%;
+  color: #9c1b15;
+  background: radial-gradient(circle at 35% 30%, #fff1bd, #e5b748 75%);
+  box-shadow: 0 3px 8px rgb(88 25 14 / 28%);
+  font-family: serif;
+  font-size: 1.65rem;
+  line-height: 1;
+}
+
+.wedding-envelope-button.is-opening .wedding-red-envelope--groom {
+  animation: wedding-envelope-jump-left 650ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.wedding-envelope-button.is-opening .wedding-red-envelope--bride {
+  animation: wedding-envelope-jump-right 650ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.wedding-envelope-button__hint {
+  position: absolute;
+  bottom: 1rem;
+  left: 50%;
+  color: #8c3717;
+  font-size: clamp(0.7rem, 1.5vw, 0.9rem);
+  transform: translateX(-50%);
+  transition: opacity 180ms ease;
+  white-space: nowrap;
+}
+
+.wedding-envelope-button.is-opening .wedding-envelope-button__hint {
+  opacity: 0;
+}
+
+.wedding-qr-reveal-enter-active {
+  transition: opacity 450ms ease, transform 450ms ease;
+}
+
+.wedding-qr-reveal-enter-from {
+  opacity: 0;
+  transform: translateY(1.25rem);
+}
+
+@keyframes wedding-envelope-jump-left {
+  0% {
+    transform: translate(-50%, -50%) rotate(-12deg) scale(1);
+    opacity: 1;
+  }
+
+  45% {
+    transform: translate(calc(-50% - 0.75rem), -78%) rotate(-23deg) scale(1.05);
+    opacity: 1;
+  }
+
+  100% {
+    transform: translate(calc(-50% - 3rem), -50%) rotate(-35deg) scale(0.5);
+    opacity: 0;
+  }
+}
+
+@keyframes wedding-envelope-jump-right {
+  0% {
+    transform: translate(-50%, -50%) rotate(12deg) scale(1);
+    opacity: 1;
+  }
+
+  45% {
+    transform: translate(calc(-50% + 0.75rem), -78%) rotate(23deg) scale(1.05);
+    opacity: 1;
+  }
+
+  100% {
+    transform: translate(calc(-50% + 3rem), -50%) rotate(35deg) scale(0.5);
+    opacity: 0;
+  }
 }
 
 .wedding-qr-item img {
@@ -1468,6 +1767,99 @@ onUnmounted(() => {
   border-radius: 18px;
   background: #fff;
   box-shadow: 0 18px 38px rgb(83 55 27 / 22%);
+}
+
+.wedding-qr-download {
+  min-height: 2.75rem;
+  padding: 0.6rem 1.1rem;
+  border: 1px solid #9a3e17;
+  border-radius: 999px;
+  color: #fffaf4;
+  background: #9a3e17;
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.wedding-qr-download:hover {
+  color: #9a3e17;
+  background: transparent;
+}
+
+.wedding-qr-download:focus-visible {
+  outline: 3px solid #9a3e17;
+  outline-offset: 3px;
+}
+
+.thank-you-section {
+  display: grid;
+  min-height: 70svh;
+  place-items: center;
+  padding: clamp(3.5rem, 9vw, 7rem) 1.25rem;
+  color: #70412c;
+  background:
+    radial-gradient(ellipse at 18% 20%, rgb(255 255 255 / 78%), transparent 48%),
+    #f7f0d7;
+}
+
+.thank-you-section__inner {
+  width: min(100%, 1120px);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: clamp(2rem, 7vw, 6rem);
+}
+
+.thank-you-section__copy {
+  max-width: 34rem;
+  font-family: "Segoe UI", "Noto Sans", Arial, sans-serif;
+}
+
+.thank-you-section__eyebrow {
+  margin-bottom: 0.85rem;
+  color: #9a6547;
+  font-size: 0.75rem;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+}
+
+.thank-you-section__copy h2 {
+  margin: 0 0 1.25rem;
+  color: #8c3717;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(2.4rem, 5vw, 4rem);
+  font-weight: 400;
+}
+
+.thank-you-section__copy > p:not(.thank-you-section__eyebrow) {
+  font-size: clamp(1rem, 1.5vw, 1.15rem);
+  line-height: 1.9;
+}
+
+.thank-you-section__signature {
+  margin-top: 1.5rem;
+  color: #8c3717;
+}
+
+.thank-you-section__signature strong {
+  display: inline-block;
+  margin-top: 0.35rem;
+  font-size: 1.2em;
+  font-weight: 600;
+}
+
+.thank-you-section__photo-frame {
+  position: relative;
+  width: 100%;
+  min-height: clamp(18rem, 36vw, 26rem);
+  aspect-ratio: 4 / 3;
+  border: 1px solid #c6a36a;
+  background: linear-gradient(145deg, rgb(255 255 255 / 34%), rgb(236 222 190 / 24%));
+  box-shadow:
+    0 20px 50px rgb(83 55 27 / 12%),
+    inset 0 0 0 0.65rem #f7f0d7,
+    inset 0 0 0 0.72rem rgb(198 163 106 / 65%);
 }
 
 @media (max-width: 640px) {
@@ -1614,13 +2006,27 @@ onUnmounted(() => {
 
   .wedding-qr-list {
     grid-template-columns: minmax(0, 1fr);
-    gap: 2rem;
+    gap: 1rem;
   }
 
   .wedding-qr-item img {
     width: min(70vw, 260px);
     border-width: 6px;
     border-radius: 12px;
+  }
+
+  .thank-you-section {
+    min-height: auto;
+    padding: 3.5rem 1.25rem;
+  }
+
+  .thank-you-section__inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+  }
+
+  .thank-you-section__photo-frame {
+    min-height: 16rem;
   }
 }
 </style>

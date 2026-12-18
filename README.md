@@ -40,9 +40,10 @@ default so clients use Nginx rather than reaching the app port directly.
 Scroll below the slideshow to find the invitation. On desktop, the 3D book is
 rendered with `flipbook-vue`: tap the cover to open it, drag a page to turn it,
 or tap an open page to return to the cover. On mobile, swipe horizontally to
-view the cover, left page, and right page in order. The cover's QR code links to
-directions. A small compatibility patch prevents recursive Vue updates during
-page turns; npm install reapplies it automatically.
+view the cover, left page, and right page in order. In the gift section, tap
+each red envelope to reveal its corresponding wedding QR code. The cover's QR
+code links to directions. A small compatibility patch prevents recursive Vue
+updates during page turns; npm install reapplies it automatically.
 
 ## Recommended IDE Setup
 
