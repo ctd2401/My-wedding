@@ -812,8 +812,7 @@ onUnmounted(() => {
         <iframe
           class="wedding-countdown__map"
           title="Bản đồ nhà gái"
-          src="https://www.google.com/maps/embed?pb=!1m14!1m8!1m3!1d3727.265923917194!2d105.911455!3d20.9016183!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3135b1d147c509a7%3A0x8508bd0055316967!2zUGjDuiBUcuG6oWNoLCBN4buFIFPhu58sIEjGsG5nIFnDqm4sIFZp4buHdCBOYW0!5e0!3m2!1svi!2s!4v1796835382176!5m2!1svi!2s"
-          loading="lazy"
+          src="https://www.google.com/maps/embed?pb=!1m17!1m12!1m3!1d3727.2908741048213!2d105.91503407525353!3d20.90061398071675!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m2!1m1!2zMjDCsDU0JzAyLjIiTiAxMDXCsDU1JzAzLjQiRQ!5e0!3m2!1sen!2s!4v1797779010798!5m2!1sen!2s"
           referrerpolicy="no-referrer-when-downgrade"
           allowfullscreen
         ></iframe>
