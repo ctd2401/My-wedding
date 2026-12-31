@@ -31,6 +31,17 @@ const photos = Object.entries(
 )
   .sort(([first], [second]) => first.localeCompare(second))
   .map(([, image]) => image);
+const thankYouPhotos = Object.entries(
+  import.meta.glob<string>("@/assets/camon/*.{avif,gif,jpeg,jpg,png,webp,JPG}", {
+    eager: true,
+    import: "default",
+    query: "?url",
+  })
+)
+  .sort(([first], [second]) => first.localeCompare(second))
+  .map(([, image]) => image);
+const loadedPhotos = new Set<string>();
+const photoLoadPromises = new Map<string, Promise<boolean>>();
 
 const musicTracks = Object.entries(
   import.meta.glob<string>("@/assets/nhacnen/*.{aac,m4a,mp3,ogg,wav}", {
@@ -50,16 +61,20 @@ const musicTracks = Object.entries(
   }));
 
 const currentIndex = ref(0);
-const currentPhoto = computed(() => photos[currentIndex.value]);
-const slideshowPhotos = computed(() => {
+const slideshowBatch = computed(() => {
   if (!photos.length) return [];
-  return Array.from(
-    { length: 4 },
-    (_, position) =>
-      photos[(currentIndex.value + position - 1 + photos.length) % photos.length]
-  );
+  const firstIndex = Math.floor(currentIndex.value / 3) * 3;
+  const batch = photos.slice(firstIndex, firstIndex + 3);
+  if (batch.length < 3) {
+    batch.push(...photos.slice(0, 3 - batch.length));
+  }
+  return batch;
 });
 const photoAdvancing = ref(false);
+const slideshowDragStart = ref<number | null>(null);
+const thankYouIndex = ref(0);
+const thankYouPhoto = computed(() => thankYouPhotos[thankYouIndex.value]);
+const thankYouAdvancing = ref(false);
 const currentMusicIndex = ref(0);
 const currentMusic = computed(() => musicTracks[currentMusicIndex.value]);
 const audioPlayer = ref<HTMLAudioElement | null>(null);
@@ -116,6 +131,7 @@ function getCountdown(targetTime: number): Countdown {
 const groomCountdown = computed(() => getCountdown(groomWeddingTime));
 const brideCountdown = computed(() => getCountdown(brideWeddingTime));
 let slideshowTimer: ReturnType<typeof setInterval> | undefined;
+let thankYouTimer: ReturnType<typeof setInterval> | undefined;
 let wishRotationTimer: ReturnType<typeof setInterval> | undefined;
 let wishRefreshTimer: ReturnType<typeof setInterval> | undefined;
 let countdownTimer: ReturnType<typeof setInterval> | undefined;
@@ -233,15 +249,102 @@ async function submitWish() {
   }
 }
 
-function showNextPhoto() {
-  if (photoAdvancing.value || photos.length < 2) return;
-  photoAdvancing.value = true;
+function ensurePhotoLoaded(photo: string): Promise<boolean> {
+  if (loadedPhotos.has(photo)) return Promise.resolve(true);
+
+  const pendingLoad = photoLoadPromises.get(photo);
+  if (pendingLoad) return pendingLoad;
+
+  const loadPromise = new Promise<boolean>((resolve) => {
+    const image = new Image();
+    image.onload = () => {
+      void image.decode().catch(() => undefined).finally(() => {
+        loadedPhotos.add(photo);
+        resolve(true);
+      });
+    };
+    image.onerror = () => {
+      photoLoadPromises.delete(photo);
+      resolve(false);
+    };
+    image.src = photo;
+  });
+
+  photoLoadPromises.set(photo, loadPromise);
+  return loadPromise;
 }
 
-function handleSlideshowTransitionEnd(event: TransitionEvent) {
-  if (event.propertyName !== "transform" || !photoAdvancing.value) return;
-  currentIndex.value = (currentIndex.value + 1) % photos.length;
-  photoAdvancing.value = false;
+async function showNextThankYouPhoto() {
+  if (thankYouPhotos.length < 2 || thankYouAdvancing.value) return;
+  const nextIndex = (thankYouIndex.value + 1) % thankYouPhotos.length;
+  const nextPhoto = thankYouPhotos[nextIndex];
+  if (!nextPhoto) return;
+  thankYouAdvancing.value = true;
+  const isLoaded = await ensurePhotoLoaded(nextPhoto);
+  if (isLoaded) {
+    thankYouIndex.value = nextIndex;
+  }
+  thankYouAdvancing.value = false;
+}
+
+async function showNextPhoto() {
+  if (photoAdvancing.value || photos.length < 4) return;
+  const batchCount = Math.ceil(photos.length / 3);
+  const nextBatchIndex =
+    (Math.floor(currentIndex.value / 3) + 1) % batchCount;
+  const nextIndex = nextBatchIndex * 3;
+  const nextBatch = photos.slice(nextIndex, nextIndex + 3);
+  if (nextBatch.length < 3) {
+    nextBatch.push(...photos.slice(0, 3 - nextBatch.length));
+  }
+
+  await new Promise((resolve) => window.setTimeout(resolve, 180));
+  const loaded = await Promise.all(
+    nextBatch.map((photo) => ensurePhotoLoaded(photo))
+  );
+  if (!loaded.every(Boolean) || photoAdvancing.value) return;
+  photoAdvancing.value = true;
+  currentIndex.value = nextIndex;
+  window.setTimeout(() => {
+    photoAdvancing.value = false;
+  }, 700);
+}
+
+function restartSlideshowTimer() {
+  if (slideshowTimer) {
+    clearInterval(slideshowTimer);
+  }
+  if (photos.length > 3 && !document.hidden) {
+    slideshowTimer = setInterval(() => void showNextPhoto(), 5000);
+  }
+}
+
+function handleSlideshowKeydown(event: KeyboardEvent) {
+  if (event.key === "ArrowRight") {
+    event.preventDefault();
+    void showNextPhoto();
+  }
+}
+
+function handleSlideshowPointerDown(event: PointerEvent) {
+  if (!event.isPrimary) return;
+  slideshowDragStart.value = event.clientX;
+  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+}
+
+function handleSlideshowPointerUp(event: PointerEvent) {
+  if (slideshowDragStart.value === null) return;
+  const distance = event.clientX - slideshowDragStart.value;
+  slideshowDragStart.value = null;
+  if (Math.abs(distance) < 45) return;
+  if (distance < 0) {
+    void showNextPhoto();
+  }
+}
+
+
+function handleSlideshowVisibilityChange() {
+  restartSlideshowTimer();
 }
 
 function handleMobileInvitationPointerDown(event: PointerEvent) {
@@ -445,9 +548,13 @@ onMounted(() => {
   }, 8000);
   wishRefreshTimer = setInterval(() => void loadWishes(), 30000);
 
-  if (photos.length > 1) {
-    slideshowTimer = setInterval(showNextPhoto, 5000);
+  photos.forEach((photo) => void ensurePhotoLoaded(photo));
+  thankYouPhotos.forEach((photo) => void ensurePhotoLoaded(photo));
+  restartSlideshowTimer();
+  if (thankYouPhotos.length > 1) {
+    thankYouTimer = setInterval(() => void showNextThankYouPhoto(), 4500);
   }
+  document.addEventListener("visibilitychange", handleSlideshowVisibilityChange);
   if (musicTracks.length) {
     void playMusic();
   }
@@ -460,6 +567,10 @@ onUnmounted(() => {
   if (slideshowTimer) {
     clearInterval(slideshowTimer);
   }
+  document.removeEventListener(
+    "visibilitychange",
+    handleSlideshowVisibilityChange
+  );
   if (wishRotationTimer) {
     clearInterval(wishRotationTimer);
   }
@@ -473,21 +584,28 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main class="slideshow">
-    <Transition name="fade" mode="out-in">
-      <div v-if="currentPhoto" class="slideshow__visual">
-        <div
-          class="slideshow__track"
-          :class="{ 'is-advancing': photoAdvancing }"
-          @transitionend="handleSlideshowTransitionEnd"
-        >
+  <main
+    class="slideshow"
+    tabindex="0"
+    aria-label="Bộ sưu tập ảnh cưới"
+    @keydown="handleSlideshowKeydown"
+  >
+    <Transition name="slideshow-fade">
+      <div
+        v-if="slideshowBatch.length"
+        :key="currentIndex"
+        class="slideshow__visual"
+        @pointerdown="handleSlideshowPointerDown"
+        @pointerup="handleSlideshowPointerUp"
+        @pointercancel="slideshowDragStart = null"
+      >
+        <div class="slideshow__photo-grid">
           <img
-            v-for="(photo, position) in slideshowPhotos"
-            :key="position"
+            v-for="(photo, index) in slideshowBatch"
+            :key="photo"
             class="slideshow__photo"
             :src="photo"
-            :alt="position === 1 ? 'Ảnh cưới hiện tại' : ''"
-            :aria-hidden="position !== 1"
+            :alt="`Ảnh cưới ${currentIndex + index + 1}`"
           />
         </div>
       </div>
@@ -926,7 +1044,17 @@ onUnmounted(() => {
           <strong style="font-style: italic;">Duy Chiến &amp; Bích Hằng</strong>
         </p>
       </div>
-      <div class="thank-you-section__photo-frame" aria-hidden="true"></div>
+      <div class="thank-you-section__photo-frame">
+        <Transition name="thank-you-fade">
+          <img
+            v-if="thankYouPhoto"
+            :key="thankYouPhoto"
+            :src="thankYouPhoto"
+            alt="Khoảnh khắc của đôi uyên ương"
+            loading="eager"
+          />
+        </Transition>
+      </div>
     </div>
   </footer>
 </template>
@@ -950,21 +1078,20 @@ onUnmounted(() => {
   height: 100%;
 }
 
-.slideshow__track {
+.slideshow__photo-grid {
   position: absolute;
-  inset: 0 auto 0 0;
-  display: flex;
-  width: 133.333333%;
-}
-
-.slideshow__track.is-advancing {
-  transform: translateX(-25%);
-  transition: transform 650ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  background: #312a29;
 }
 
 .slideshow__photo {
-  flex: 0 0 25%;
-  width: 25%;
+  display: block;
+  width: 100%;
   height: 100%;
   object-fit: cover;
 }
@@ -977,6 +1104,14 @@ onUnmounted(() => {
     rgb(20 16 15 / 26%)
   );
   pointer-events: none;
+}
+
+.slideshow:focus {
+  outline: none;
+}
+
+.slideshow:focus-visible {
+  box-shadow: inset 0 0 0 3px rgb(255 250 244 / 75%);
 }
 
 .slideshow__heading {
@@ -1251,14 +1386,22 @@ onUnmounted(() => {
   opacity: 0;
 }
 
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 500ms ease;
+.slideshow-fade-enter-active,
+.slideshow-fade-leave-active {
+  transition:
+    opacity 1100ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 1100ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
 }
 
-.fade-enter-from,
-.fade-leave-to {
+.slideshow-fade-enter-from {
   opacity: 0;
+  transform: scale(1.015);
+}
+
+.slideshow-fade-leave-to {
+  opacity: 0;
+  transform: scale(0.985);
 }
 
 .story-section {
@@ -1383,6 +1526,13 @@ onUnmounted(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .slideshow-fade-enter-active,
+  .slideshow-fade-leave-active,
+  .thank-you-fade-enter-active,
+  .thank-you-fade-leave-active {
+    transition-duration: 1ms;
+  }
+
   .story-section--ready .story-reveal {
     opacity: 1;
     transform: none;
@@ -1850,6 +2000,7 @@ onUnmounted(() => {
 
 .thank-you-section__photo-frame {
   position: relative;
+  overflow: hidden;
   width: 100%;
   min-height: clamp(18rem, 36vw, 26rem);
   aspect-ratio: 4 / 3;
@@ -1859,6 +2010,28 @@ onUnmounted(() => {
     0 20px 50px rgb(83 55 27 / 12%),
     inset 0 0 0 0.65rem #f7f0d7,
     inset 0 0 0 0.72rem rgb(198 163 106 / 65%);
+}
+
+.thank-you-section__photo-frame > img {
+  position: absolute;
+  inset: 0.72rem;
+  width: calc(100% - 1.44rem);
+  height: calc(100% - 1.44rem);
+  display: block;
+  border-radius: 2px;
+  object-fit: cover;
+  object-position: center;
+  background: #f7f0d7;
+}
+
+.thank-you-fade-enter-active,
+.thank-you-fade-leave-active {
+  transition: opacity 700ms ease;
+}
+
+.thank-you-fade-enter-from,
+.thank-you-fade-leave-to {
+  opacity: 0;
 }
 
 @media (max-width: 640px) {
