@@ -23,7 +23,7 @@ type WeddingWish = {
 type WeddingSide = "groom" | "bride";
 
 const photos = Object.entries(
-  import.meta.glob<string>("@/assets/anhcuoi/*.{avif,gif,jpeg,jpg,png,webp,JPG}", {
+  import.meta.glob<string>("@/assets/anhcuoi/*.webp", {
     eager: true,
     import: "default",
     query: "?url",
@@ -32,7 +32,7 @@ const photos = Object.entries(
   .sort(([first], [second]) => first.localeCompare(second))
   .map(([, image]) => image);
 const thankYouPhotos = Object.entries(
-  import.meta.glob<string>("@/assets/camon/*.{avif,gif,jpeg,jpg,png,webp,JPG}", {
+  import.meta.glob<string>("@/assets/camon/*.webp", {
     eager: true,
     import: "default",
     query: "?url",
@@ -285,6 +285,18 @@ async function showNextThankYouPhoto() {
     thankYouIndex.value = nextIndex;
   }
   thankYouAdvancing.value = false;
+}
+
+function preloadNextPhotoBatch() {
+  if (photos.length < 4) return;
+  const nextBatchIndex =
+    (Math.floor(currentIndex.value / 3) + 1) % Math.ceil(photos.length / 3);
+  const nextIndex = nextBatchIndex * 3;
+  const nextBatch = photos.slice(nextIndex, nextIndex + 3);
+  if (nextBatch.length < 3) {
+    nextBatch.push(...photos.slice(0, 3 - nextBatch.length));
+  }
+  nextBatch.forEach((photo) => void ensurePhotoLoaded(photo));
 }
 
 async function showNextPhoto() {
@@ -548,8 +560,12 @@ onMounted(() => {
   }, 8000);
   wishRefreshTimer = setInterval(() => void loadWishes(), 30000);
 
-  photos.forEach((photo) => void ensurePhotoLoaded(photo));
-  thankYouPhotos.forEach((photo) => void ensurePhotoLoaded(photo));
+  slideshowBatch.value.forEach((photo) => void ensurePhotoLoaded(photo));
+  if (typeof window.requestIdleCallback === "function") {
+    window.requestIdleCallback(() => preloadNextPhotoBatch());
+  } else {
+    window.setTimeout(preloadNextPhotoBatch, 1000);
+  }
   restartSlideshowTimer();
   if (thankYouPhotos.length > 1) {
     thankYouTimer = setInterval(() => void showNextThankYouPhoto(), 4500);
@@ -606,6 +622,8 @@ onUnmounted(() => {
             class="slideshow__photo"
             :src="photo"
             :alt="`Ảnh cưới ${currentIndex + index + 1}`"
+            :fetchpriority="index === 0 ? 'high' : 'auto'"
+            decoding="async"
           />
         </div>
       </div>
@@ -1051,7 +1069,8 @@ onUnmounted(() => {
             :key="thankYouPhoto"
             :src="thankYouPhoto"
             alt="Khoảnh khắc của đôi uyên ương"
-            loading="eager"
+            loading="lazy"
+            decoding="async"
           />
         </Transition>
       </div>
